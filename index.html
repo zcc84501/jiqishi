@@ -1,0 +1,1166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="嘀嗒计时器">
+<meta name="theme-color" content="#0b0f14">
+<title>嘀嗒计时器</title>
+<style>
+  :root{
+    --bg1:#1b2431;
+    --bg2:#0b0f14;
+    --panel:#151b23;
+    --line:#242e3b;
+    --text:#e6edf3;
+    --muted:#7d8794;
+    --accent:#3fb950;
+    --danger:#f85149;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    min-height:100vh;
+    min-height:-webkit-fill-available;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:calc(24px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left));
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;
+    background:radial-gradient(circle at 50% -10%, var(--bg1) 0%, var(--bg2) 65%);
+    background-attachment:fixed;
+    user-select:none;
+    -webkit-user-select:none;
+    -webkit-tap-highlight-color:transparent;
+    -webkit-text-size-adjust:100%;
+  }
+  button{touch-action:manipulation;font-family:inherit;}
+  .app{width:min(430px,100%);}
+
+  /* iPad / 平板：整体放大，方便孩子操作 */
+  @media (min-width:720px){
+    .app{width:min(500px,100%);}
+    .card{padding:30px 28px 26px;border-radius:30px;}
+    .dial{width:320px;height:320px;}
+    .digits{font-size:66px;}
+    .presets button{padding:12px 0;font-size:14px;}
+    .pick button{padding:8px 12px;font-size:13px;}
+    .btn-main{padding:17px 0;font-size:18px;}
+    .btn-reset{width:96px;font-size:15px;}
+    .actions{gap:12px;}
+    .modes button{padding:10px 0;font-size:14px;}
+    .sound{font-size:13px;}
+  }
+  .title{
+    text-align:center;
+    font-size:13px;
+    letter-spacing:.34em;
+    color:var(--muted);
+    margin:0 0 16px;
+  }
+  .card{
+    background:linear-gradient(180deg,#171e27,#10151c);
+    border:1px solid var(--line);
+    border-radius:26px;
+    padding:26px 24px 22px;
+    box-shadow:0 24px 70px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.03);
+    transition:border-color .3s;
+  }
+  .dial{
+    position:relative;
+    width:272px;
+    height:272px;
+    margin:0 auto;
+  }
+  .dial svg{display:block;width:100%;height:100%;transform:rotate(-90deg);}
+  .track{
+    fill:none;
+    stroke:#1e2834;
+    stroke-width:10;
+  }
+  .progress{
+    fill:none;
+    stroke:var(--accent);
+    stroke-width:10;
+    stroke-linecap:round;
+    filter:drop-shadow(0 0 7px rgba(63,185,80,.4));
+    transition:stroke .3s, filter .3s;
+  }
+  .readout{
+    position:absolute;
+    inset:0;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+  }
+  .digits{
+    font-family:"Consolas","SF Mono","Courier New",monospace;
+    font-size:56px;
+    font-weight:600;
+    letter-spacing:1px;
+    font-variant-numeric:tabular-nums;
+    line-height:1;
+    transition:color .3s;
+  }
+  .state{
+    margin-top:10px;
+    font-size:11px;
+    letter-spacing:.22em;
+    color:var(--muted);
+    transition:color .3s;
+  }
+
+  /* 最后 10 秒：紧迫状态 */
+  .card.urgent{border-color:rgba(248,81,73,.45);}
+  .card.urgent .digits{color:var(--danger);animation:pulse .55s ease-in-out infinite;}
+  .card.urgent .progress{stroke:var(--danger);filter:drop-shadow(0 0 10px rgba(248,81,73,.6));}
+  .card.urgent .state{color:var(--danger);}
+  @keyframes pulse{
+    0%,100%{transform:scale(1);opacity:1;}
+    50%{transform:scale(1.06);opacity:.82;}
+  }
+  /* 时间到：整卡闪烁 */
+  .card.done{animation:flash .7s ease-in-out infinite;border-color:rgba(248,81,73,.7);}
+  @keyframes flash{
+    0%,100%{box-shadow:0 24px 70px rgba(0,0,0,.5);}
+    50%{box-shadow:0 0 0 2px rgba(248,81,73,.55),0 0 48px rgba(248,81,73,.25);}
+  }
+
+  .modes{
+    display:flex;
+    gap:4px;
+    padding:4px;
+    margin:0 0 18px;
+    background:#121922;
+    border:1px solid var(--line);
+    border-radius:12px;
+  }
+  .modes button{
+    flex:1;
+    padding:8px 0;
+    font-size:13px;
+    color:var(--muted);
+    background:transparent;
+    border:none;
+    border-radius:9px;
+    cursor:pointer;
+    transition:.18s;
+  }
+  .modes button:hover{color:var(--text);}
+  .modes button.on{
+    color:#0d1117;
+    background:var(--accent);
+    font-weight:600;
+  }
+  .card.mode-up .presets,
+  .card.mode-up .custom{display:none;}
+
+  .presets{
+    display:grid;
+    grid-template-columns:repeat(5,1fr);
+    gap:8px;
+    margin:24px 0 12px;
+  }  .presets button{
+    padding:9px 0;
+    font-size:13px;
+    color:var(--muted);
+    background:#1a222c;
+    border:1px solid var(--line);
+    border-radius:10px;
+    cursor:pointer;
+    transition:.18s;
+  }
+  .presets button:hover{color:var(--text);border-color:#39465a;}
+  .presets button.on{
+    color:#0d1117;
+    background:var(--accent);
+    border-color:var(--accent);
+    font-weight:600;
+  }
+
+  .custom{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    margin-bottom:16px;
+    font-size:13px;
+    color:var(--muted);
+  }
+  .custom input{
+    width:58px;
+    padding:8px 6px;
+    text-align:center;
+    font-family:"Consolas",monospace;
+    font-size:14px;
+    color:var(--text);
+    background:#1a222c;
+    border:1px solid var(--line);
+    border-radius:9px;
+    outline:none;
+  }
+  .custom input:focus{border-color:var(--accent);}
+  .custom input::-webkit-outer-spin-button,
+  .custom input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+  .custom input[type=number]{-moz-appearance:textfield;}
+
+  .actions{display:flex;gap:10px;}
+  .btn-main{
+    flex:1;
+    padding:14px 0;
+    font-size:16px;
+    font-weight:600;
+    letter-spacing:.06em;
+    color:#08130a;
+    background:linear-gradient(180deg,#4bd162,#38a94c);
+    border:none;
+    border-radius:13px;
+    cursor:pointer;
+    box-shadow:0 8px 22px rgba(56,169,76,.28);
+    transition:.18s;
+  }
+  .btn-main:hover{filter:brightness(1.06);}
+  .btn-main:active{transform:translateY(1px);}
+  .btn-main.paused{
+    color:#0d1117;
+    background:linear-gradient(180deg,#f0c04a,#d9a52f);
+    box-shadow:0 8px 22px rgba(217,165,47,.25);
+  }
+  .btn-reset{
+    width:82px;
+    font-size:14px;
+    color:var(--muted);
+    background:#1a222c;
+    border:1px solid var(--line);
+    border-radius:13px;
+    cursor:pointer;
+    transition:.18s;
+  }
+  .btn-reset:hover{color:var(--text);border-color:#39465a;}
+
+  .sound{
+    margin-top:18px;
+    padding-top:16px;
+    border-top:1px solid #1d2530;
+    font-size:12.5px;
+    color:var(--muted);
+  }
+  .sound-row{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+  }
+  .pick{
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:6px;
+    margin-top:12px;
+  }
+  .pick .pick-label{
+    margin-right:4px;
+    font-size:12px;
+    letter-spacing:.1em;
+  }
+  .pick button{
+    padding:6px 10px;
+    font-size:12px;
+    color:var(--muted);
+    background:#1a222c;
+    border:1px solid var(--line);
+    border-radius:20px;
+    cursor:pointer;
+    transition:.18s;
+  }
+  .pick button:hover{color:var(--text);border-color:#39465a;}
+  .pick button.on{
+    color:#0d1117;
+    background:var(--accent);
+    border-color:var(--accent);
+    font-weight:600;
+  }
+  .toggle{
+    display:flex;
+    align-items:center;
+    gap:7px;
+    cursor:pointer;
+  }
+  .toggle input{display:none;}
+  .dot{
+    width:16px;height:16px;border-radius:50%;
+    border:1px solid #3a4657;
+    position:relative;
+    transition:.18s;
+  }
+  .toggle input:checked + .dot{
+    background:var(--accent);
+    border-color:var(--accent);
+  }
+  .toggle input:checked + .dot::after{
+    content:"";
+    position:absolute;
+    left:4px;top:4px;
+    width:6px;height:6px;
+    border-radius:50%;
+    background:#0d1117;
+  }
+  .vol{
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .vol input[type=range]{
+    width:96px;
+    height:3px;
+    accent-color:var(--accent);
+    cursor:pointer;
+  }
+
+  .history-btn{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    width:100%;
+    margin-top:12px;
+    padding:13px 16px;
+    font-size:13px;
+    color:var(--text);
+    background:#141b23;
+    border:1px solid #242e3b;
+    border-radius:14px;
+    cursor:pointer;
+    transition:.18s;
+  }
+  .history-btn:hover{border-color:#39465a;background:#19222c;}
+  .hb-title{font-weight:600;letter-spacing:.04em;}
+  .hb-badge{font-size:12px;color:var(--muted);}
+
+  /* 弹层 */
+  .modal{
+    position:fixed;
+    inset:0;
+    z-index:20;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:20px;
+    background:rgba(5,8,12,.72);
+    backdrop-filter:blur(6px);
+  }
+  .modal[hidden]{display:none;}
+  .sheet{
+    width:min(360px,100%);
+    padding:22px;
+    background:linear-gradient(180deg,#1a222c,#121820);
+    border:1px solid #2a3543;
+    border-radius:22px;
+    box-shadow:0 30px 80px rgba(0,0,0,.6);
+    animation:pop .22s ease-out;
+  }
+  @keyframes pop{
+    from{transform:translateY(12px) scale(.97);opacity:0;}
+    to{transform:none;opacity:1;}
+  }
+  .sheet.wide{
+    width:min(430px,100%);
+    max-height:min(78vh,660px);
+    display:flex;
+    flex-direction:column;
+  }
+  .sheet-title{margin:0;font-size:15px;letter-spacing:.1em;}
+  .sheet-sub{margin:8px 0 0;font-size:13px;color:var(--muted);font-family:"Consolas",monospace;}
+  .sheet-q{margin:18px 0 14px;font-size:14px;color:var(--text);}
+  .sheet-actions{display:flex;gap:10px;}
+  .sheet-actions button{
+    flex:1;
+    padding:13px 0;
+    font-size:15px;
+    font-weight:600;
+    border:none;
+    border-radius:12px;
+    cursor:pointer;
+    transition:.18s;
+  }
+  .sheet-actions button:active{transform:translateY(1px);}
+  .btn-ok{color:#08130a;background:linear-gradient(180deg,#4bd162,#38a94c);}
+  .btn-ok:hover{filter:brightness(1.06);}
+  .btn-no{color:var(--text);background:#2a3442;}
+  .btn-no:hover{background:#33404f;}
+
+  .sheet-head{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    margin-bottom:12px;
+  }
+  .btn-close{
+    padding:6px 12px;
+    font-size:12px;
+    color:var(--muted);
+    background:#1e2732;
+    border:1px solid var(--line);
+    border-radius:8px;
+    cursor:pointer;
+  }
+  .btn-close:hover{color:var(--text);}
+  .stats{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:8px;
+    margin-bottom:14px;
+  }
+  .stat{
+    padding:10px 6px;
+    text-align:center;
+    background:#161e27;
+    border:1px solid var(--line);
+    border-radius:12px;
+  }
+  .stat b{
+    display:block;
+    font-size:17px;
+    font-family:"Consolas",monospace;
+    color:var(--accent);
+  }
+  .stat span{font-size:11px;color:var(--muted);}
+  .total-line{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+    margin:0 0 14px;
+    padding:9px 12px;
+    font-size:12px;
+    color:var(--muted);
+    background:#141b23;
+    border:1px dashed #253040;
+    border-radius:10px;
+  }
+  .total-line b{color:var(--text);font-family:"Consolas",monospace;font-weight:600;}
+  .log{overflow:auto;flex:1;-webkit-overflow-scrolling:touch;}
+  .log .empty{margin:24px 0;text-align:center;font-size:13px;color:var(--muted);}
+  .day{margin-bottom:14px;}
+  .day-head{
+    display:flex;
+    justify-content:space-between;
+    gap:8px;
+    margin-bottom:6px;
+    padding-bottom:5px;
+    font-size:12px;
+    color:var(--muted);
+    border-bottom:1px dashed #253040;
+  }
+  .day-head b{color:var(--text);font-weight:600;}
+  .item{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:6px 2px;
+    font-size:12.5px;
+    font-family:"Consolas",monospace;
+    color:#b9c3ce;
+  }
+  .tag{
+    padding:2px 9px;
+    font-size:11px;
+    border-radius:9px;
+    font-family:inherit;
+  }
+  .tag.valid{color:#4bd162;background:rgba(63,185,80,.14);}
+  .tag.invalid{color:#f0807a;background:rgba(248,81,73,.14);}
+</style>
+</head>
+<body>
+<div class="app">
+  <p class="title">嘀 嗒 计 时 器</p>
+
+  <div class="card" id="card">
+    <div class="modes" id="modes">
+      <button data-mode="down" class="on">倒计时</button>
+      <button data-mode="up">正计时</button>
+    </div>
+    <div class="dial">
+      <svg viewBox="0 0 272 272">
+        <circle class="track" cx="136" cy="136" r="122"></circle>
+        <circle class="progress" id="progress" cx="136" cy="136" r="122"></circle>
+      </svg>
+      <div class="readout">
+        <div class="digits" id="digits">05:00</div>
+        <div class="state" id="state">准备开始</div>
+      </div>
+    </div>
+
+    <div class="presets" id="presets">
+      <button data-min="1">1 分</button>
+      <button data-min="3">3 分</button>
+      <button data-min="5" class="on">5 分</button>
+      <button data-min="10">10 分</button>
+      <button data-min="25">25 分</button>
+    </div>
+
+    <div class="custom">
+      <span>自定义</span>
+      <input id="inMin" type="number" min="0" max="180" value="5">
+      <span>分</span>
+      <input id="inSec" type="number" min="0" max="59" value="0">
+      <span>秒</span>
+    </div>
+
+    <div class="actions">
+      <button class="btn-main" id="startBtn">开始</button>
+      <button class="btn-reset" id="resetBtn">重置</button>
+    </div>
+
+    <div class="sound">
+      <div class="sound-row">
+        <label class="toggle">
+          <input type="checkbox" id="soundOn" checked>
+          <span class="dot"></span>
+          <span>嘀嗒声</span>
+        </label>
+        <div class="vol">
+          <span>音量</span>
+          <input type="range" id="volume" min="0" max="100" value="45">
+        </div>
+      </div>
+      <div class="pick" id="soundPick">
+        <span class="pick-label">音色</span>
+        <button data-style="rapid" class="on">秒针</button>
+        <button data-style="clock">机械钟</button>
+        <button data-style="digital">电子表</button>
+        <button data-style="grand">落地摆钟</button>
+        <button data-style="water">水滴</button>
+      </div>
+    </div>
+  </div>
+
+  <button class="history-btn" id="historyBtn">
+    <span class="hb-title">查看历史打卡</span>
+    <span class="hb-badge" id="historyBadge">今日有效 0 次</span>
+  </button>
+</div>
+
+<div class="modal" id="resultModal" hidden>
+  <div class="sheet">
+    <p class="sheet-title">本次计时结束</p>
+    <p class="sheet-sub" id="resultSub">00:00</p>
+    <p class="sheet-q">这次计时算有效吗？</p>
+    <div class="sheet-actions">
+      <button class="btn-ok" id="markValid">有效</button>
+      <button class="btn-no" id="markInvalid">无效</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="historyModal" hidden>
+  <div class="sheet wide">
+    <div class="sheet-head">
+      <p class="sheet-title">历史打卡</p>
+      <button class="btn-close" id="closeHistory">关闭</button>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div class="total-line" id="totalLine"></div>
+    <div class="log" id="log"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const card      = document.getElementById('card');
+  const progress  = document.getElementById('progress');
+  const digitsEl  = document.getElementById('digits');
+  const stateEl   = document.getElementById('state');
+  const startBtn  = document.getElementById('startBtn');
+  const resetBtn  = document.getElementById('resetBtn');
+  const presetsEl = document.getElementById('presets');
+  const modesEl   = document.getElementById('modes');
+  const inMin     = document.getElementById('inMin');
+  const inSec     = document.getElementById('inSec');
+  const soundOn   = document.getElementById('soundOn');
+  const volumeEl  = document.getElementById('volume');
+  const soundPick = document.getElementById('soundPick');
+  const historyBtn = document.getElementById('historyBtn');
+  const historyBadge = document.getElementById('historyBadge');
+  const resultModal = document.getElementById('resultModal');
+  const resultSub  = document.getElementById('resultSub');
+  const markValid  = document.getElementById('markValid');
+  const markInvalid = document.getElementById('markInvalid');
+  const historyModal = document.getElementById('historyModal');
+  const closeHistory = document.getElementById('closeHistory');
+  const statsEl    = document.getElementById('stats');
+  const totalLine  = document.getElementById('totalLine');
+  const logEl      = document.getElementById('log');
+
+  const R = 122;
+  const CIRC = 2 * Math.PI * R;
+  progress.style.strokeDasharray = CIRC;
+  progress.style.strokeDashoffset = CIRC;
+
+  let totalMs = 5 * 60 * 1000;
+  let remainMs = totalMs;
+  let running = false;
+  let endAt = 0;
+  let lastSec = null;
+  let timerId = null;
+  let pendingSeconds = 0;
+  let mode = 'down';        // down=倒计时, up=正计时（秒表）
+  let upElapsed = 0;        // 正计时已累计的毫秒
+  let upStartAt = 0;        // 正计时本次开始的时刻
+
+  /* ---------- 屏幕常亮：计时时避免 iPad 自动锁屏 ---------- */
+  let wakeLock = null;
+
+  async function keepAwake(){
+    try{
+      if('wakeLock' in navigator && !wakeLock){
+        wakeLock = await navigator.wakeLock.request('screen');
+        wakeLock.addEventListener('release', ()=>{ wakeLock = null; });
+      }
+    }catch(e){
+      wakeLock = null;
+    }
+  }
+
+  function releaseAwake(){
+    if(wakeLock){
+      try{ wakeLock.release(); }catch(e){}
+      wakeLock = null;
+    }
+  }
+
+  document.addEventListener('visibilitychange', ()=>{
+    if(document.visibilityState === 'visible' && running) keepAwake();
+  });
+
+  /* ---------- 计时记录：保存在浏览器本地 ---------- */
+  const STORE_KEY = 'jishiqi.records.v1';
+  let records = loadRecords();
+
+  function loadRecords(){
+    try{
+      const raw = localStorage.getItem(STORE_KEY);
+      const list = raw ? JSON.parse(raw) : [];
+      if(!Array.isArray(list)) return [];
+      return list.filter(r => r && typeof r.t === 'number' && typeof r.d === 'number');
+    }catch(e){
+      return [];
+    }
+  }
+
+  function saveRecords(){
+    try{ localStorage.setItem(STORE_KEY, JSON.stringify(records)); }catch(e){}
+  }
+
+  function dayKey(ts){
+    const d = new Date(ts);
+    return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+  }
+
+  function dayLabel(key){
+    const parts = key.split('-').map(Number);
+    const now = Date.now();
+    if(key === dayKey(now)) return '今天';
+    if(key === dayKey(now - 86400000)) return '昨天';
+    const date = new Date(parts[0], parts[1] - 1, parts[2]);
+    return parts[1] + '月' + parts[2] + '日 周' + '日一二三四五六'[date.getDay()];
+  }
+
+  // 时长文案：不足 1 分钟用秒，避免短时记录显示成 0 分钟
+  function durText(sec){
+    if(sec < 60) return sec + ' 秒';
+    return Math.round(sec / 60) + ' 分钟';
+  }
+
+  function updateBadge(){
+    const today = dayKey(Date.now());
+    const n = records.filter(r => r.ok && dayKey(r.t) === today).length;
+    historyBadge.textContent = '今日有效 ' + n + ' 次';
+  }
+
+  function renderHistory(){
+    const today = dayKey(Date.now());
+    const todayRecs = records.filter(r => dayKey(r.t) === today);
+    const todayValid = todayRecs.filter(r => r.ok);
+    statsEl.innerHTML =
+      '<div class="stat"><b>' + todayValid.length + '</b><span>今日有效次数</span></div>' +
+      '<div class="stat"><b>' + durText(todayValid.reduce((s, r) => s + r.d, 0)) + '</b><span>今日有效时长</span></div>' +
+      '<div class="stat"><b>' + (todayRecs.length - todayValid.length) + '</b><span>今日无效次数</span></div>';
+
+    const allValid = records.filter(r => r.ok);
+    const allSeconds = allValid.reduce((s, r) => s + r.d, 0);
+    const days = new Set(allValid.map(r => dayKey(r.t))).size;
+    totalLine.innerHTML = '<span>累计有效 <b>' + allValid.length + '</b> 次</span>' +
+      '<span>共 <b>' + durText(allSeconds) + '</b> · 打卡 <b>' + days + '</b> 天</span>';
+
+    if(!records.length){
+      logEl.innerHTML = '<p class="empty">还没有记录，完成一次计时后就能看到啦</p>';
+      return;
+    }
+
+    const groups = new Map();
+    [...records].sort((a, b) => b.t - a.t).forEach(r => {
+      const k = dayKey(r.t);
+      if(!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(r);
+    });
+
+    let html = '';
+    groups.forEach((list, key) => {
+      const valid = list.filter(r => r.ok);
+      html += '<div class="day"><div class="day-head"><b>' + dayLabel(key) + '</b>' +
+              '<span>有效 ' + valid.length + ' 次 · ' + durText(valid.reduce((s, r) => s + r.d, 0)) +
+              ' / 无效 ' + (list.length - valid.length) + ' 次</span></div>';
+      list.forEach(r => {
+        const d = new Date(r.t);
+        const hh = String(d.getHours()).padStart(2, '0');
+        const mm = String(d.getMinutes()).padStart(2, '0');
+        html += '<div class="item"><span>' + hh + ':' + mm + ' · ' + fmt(Math.round(r.d)) + '</span>' +
+                '<span class="tag ' + (r.ok ? 'valid' : 'invalid') + '">' + (r.ok ? '有效' : '无效') + '</span></div>';
+      });
+      html += '</div>';
+    });
+    logEl.innerHTML = html;
+  }
+
+  /* ---------- 音频：用 Web Audio 实时合成各种“嘀”“嗒” ---------- */
+  let ac = null, master = null;
+  let style = 'rapid';
+  const noiseCache = {};
+
+  function ensureAudio(){
+    if(!ac){
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if(!AC) return;
+      ac = new AC();
+      master = ac.createGain();
+      master.gain.value = volumeEl.value / 100;
+      master.connect(ac.destination);
+    }
+    if(ac.state === 'suspended') ac.resume();
+  }
+
+  function getNoise(dur){
+    const key = dur.toFixed(3);
+    if(!noiseCache[key]){
+      const len = Math.floor(ac.sampleRate * dur);
+      const buf = ac.createBuffer(1, len, ac.sampleRate);
+      const data = buf.getChannelData(0);
+      for(let i = 0; i < len; i++){
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 26);
+      }
+      noiseCache[key] = buf;
+    }
+    return noiseCache[key];
+  }
+
+  // 短促的噪声敲击（带通滤波），用于齿轮/木质/机械的“咔”
+  function noiseClick(freq, q, dur, gain, at){
+    const src = ac.createBufferSource();
+    src.buffer = getNoise(Math.min(dur + 0.02, 0.12));
+    const bp = ac.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = freq;
+    bp.Q.value = q;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(Math.max(gain, 0.0002), at);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    src.connect(bp).connect(g).connect(master);
+    src.start(at);
+    src.stop(at + dur + 0.02);
+  }
+
+  // 带音高滑落的音符，用于摆钟/水滴
+  function tone(f0, f1, dur, gain, type, at){
+    const o = ac.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, at);
+    if(f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, at + dur);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(Math.max(gain, 0.0002), at + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    o.connect(g).connect(master);
+    o.start(at);
+    o.stop(at + dur + 0.03);
+  }
+
+  function playTick(isTock, urgent){
+    if(!soundOn.checked || !ac) return;
+    const t = ac.currentTime;
+    const k = urgent ? 1.3 : 1;          // 紧迫时整体提高音高
+    const loud = urgent ? 1.7 : 1;       // 紧迫时整体加大音量
+
+    switch(style){
+      case 'digital':   // 电子表：短促方波“哔”
+        tone((isTock ? 1760 : 2093) * k, (isTock ? 1760 : 2093) * k, 0.035, 0.16 * loud, 'square', t);
+        break;
+      case 'grand':     // 落地摆钟：低沉浑厚的钟摆声
+        tone((isTock ? 118 : 150) * k, (isTock ? 72 : 90) * k, 0.22, 0.55 * loud, 'sine', t);
+        noiseClick(650, 3, 0.05, 0.2 * loud, t);
+        break;
+      case 'water':     // 水滴：音高快速下坠
+        tone((isTock ? 760 : 980) * k, 320 * k, 0.13, 0.3 * loud, 'sine', t);
+        break;
+      case 'rapid': {   // 秒针：一秒内连响 4 声（紧迫时 6 声）
+        const n = urgent ? 6 : 4;
+        const gap = 1 / n;
+        for(let i = 0; i < n; i++){
+          noiseClick((i % 2 ? 2600 : 2150) * k, 2.6, 0.035, (i === 0 ? 0.42 : 0.3) * loud, t + i * gap);
+        }
+        break;
+      }
+      default:          // 机械钟：清脆的“嘀”“嗒”交替
+        noiseClick((isTock ? 1500 : 2300) * k, urgent ? 2.4 : 1.5, 0.075, (urgent ? 0.95 : 0.5) * loud, t);
+    }
+  }
+
+  function beep(freq, dur, at, vol){
+    if(!ac) return;
+    const o = ac.createOscillator();
+    o.type = 'square';
+    o.frequency.value = freq;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.linearRampToValueAtTime(vol, at + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    o.connect(g).connect(master);
+    o.start(at);
+    o.stop(at + dur + 0.03);
+  }
+
+  function playAlarm(){
+    if(!soundOn.checked || !ac) return;
+    const now = ac.currentTime + 0.02;
+    for(let i = 0; i < 4; i++){
+      const t = now + i * 0.44;
+      beep(880, 0.17, t, 0.34);
+      beep(1245, 0.17, t + 0.2, 0.34);
+    }
+  }
+
+  /* ---------- 显示 ---------- */
+  function fmt(sec){
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+  }
+
+  function render(){
+    const sec = Math.max(0, Math.ceil(remainMs / 1000));
+    digitsEl.textContent = fmt(sec);
+    const p = totalMs > 0 ? Math.max(0, remainMs / totalMs) : 0;
+    progress.style.strokeDashoffset = CIRC * (1 - p);
+
+    const urgent = running && sec <= 10;
+    card.classList.toggle('urgent', urgent);
+    document.title = (running ? fmt(sec) + ' · ' : '') + '嘀嗒计时器';
+  }
+
+  // 正计时显示：进度环每分钟走一圈
+  function renderUp(el){
+    const sec = Math.floor(el / 1000);
+    digitsEl.textContent = fmt(sec);
+    progress.style.strokeDashoffset = CIRC * (1 - (el % 60000) / 60000);
+    card.classList.remove('urgent');
+    document.title = (running ? fmt(sec) + ' · ' : '') + '嘀嗒计时器';
+  }
+
+  function setState(text){ stateEl.textContent = text; }
+
+  /* ---------- 计时逻辑 ---------- */
+  function loop(){
+    if(mode === 'down'){
+      remainMs = endAt - performance.now();
+      if(remainMs <= 0){
+        remainMs = 0;
+        render();
+        finish();
+        return;
+      }
+      render();
+
+      const sec = Math.ceil(remainMs / 1000);
+      if(sec !== lastSec){
+        lastSec = sec;
+        playTick(sec % 2 === 0, sec <= 10);
+      }
+    }else{
+      const el = performance.now() - upStartAt;
+      renderUp(el);
+
+      const sec = Math.floor(el / 1000);
+      if(sec !== lastSec){
+        lastSec = sec;
+        if(sec > 0) playTick(sec % 2 === 0, false);
+      }
+    }
+  }
+
+  function start(){
+    ensureAudio();
+    card.classList.remove('done');
+
+    if(mode === 'down'){
+      if(remainMs <= 0) remainMs = totalMs;
+      if(remainMs <= 0){ setState('请先设置时长'); return; }
+      endAt = performance.now() + remainMs;
+    }else{
+      upStartAt = performance.now() - upElapsed;
+    }
+
+    running = true;
+    lastSec = null;
+    startBtn.textContent = '暂停';
+    startBtn.classList.add('paused');
+    setState(mode === 'down' ? '倒计时中' : '计时中');
+    clearInterval(timerId);
+    timerId = setInterval(loop, 50);
+    keepAwake();
+    if(mode === 'down') render(); else renderUp(upElapsed);
+  }
+
+  function pause(){
+    if(mode === 'down'){
+      remainMs = Math.max(0, endAt - performance.now());
+    }else{
+      upElapsed = performance.now() - upStartAt;
+    }
+    running = false;
+    clearInterval(timerId);
+    timerId = null;
+    releaseAwake();
+    card.classList.remove('urgent');
+    startBtn.textContent = '继续';
+    startBtn.classList.remove('paused');
+    setState('已暂停');
+    if(mode === 'down') render(); else renderUp(upElapsed);
+  }
+
+  function finish(){
+    running = false;
+    clearInterval(timerId);
+    timerId = null;
+    releaseAwake();
+    card.classList.remove('urgent');
+    card.classList.add('done');
+    startBtn.textContent = '再来一次';
+    startBtn.classList.remove('paused');
+    setState('时间到');
+    playAlarm();
+    setTimeout(()=>card.classList.remove('done'), 6000);
+
+    pendingSeconds = Math.max(1, Math.round(totalMs / 1000));
+    resultSub.textContent = '本次时长 ' + fmt(pendingSeconds);
+    resultModal.hidden = false;
+  }
+
+  // 正计时：结束并登记本次时长
+  function stopUp(){
+    const el = running ? performance.now() - upStartAt : upElapsed;
+    running = false;
+    clearInterval(timerId);
+    timerId = null;
+    releaseAwake();
+    lastSec = null;
+    upElapsed = 0;
+    card.classList.remove('urgent', 'done');
+    startBtn.textContent = '开始';
+    startBtn.classList.remove('paused');
+
+    const sec = Math.round(el / 1000);
+    if(sec < 1){
+      setState('还没有计时');
+      renderUp(0);
+      return;
+    }
+
+    pendingSeconds = sec;
+    resultSub.textContent = '本次时长 ' + fmt(sec);
+    resultModal.hidden = false;
+    setState('已结束，请登记');
+    renderUp(0);
+    if(ac && soundOn.checked) beep(880, 0.15, ac.currentTime, 0.3);
+  }
+
+  function reset(){
+    if(mode === 'up'){ stopUp(); return; }
+
+    running = false;
+    clearInterval(timerId);
+    timerId = null;
+    releaseAwake();
+    remainMs = totalMs;
+    lastSec = null;
+    card.classList.remove('urgent', 'done');
+    startBtn.textContent = '开始';
+    startBtn.classList.remove('paused');
+    setState('准备开始');
+    render();
+  }
+
+  // 切换倒计时 / 正计时
+  function switchMode(m){
+    mode = m;
+    running = false;
+    clearInterval(timerId);
+    timerId = null;
+    lastSec = null;
+    upElapsed = 0;
+    card.classList.toggle('mode-up', m === 'up');
+    card.classList.remove('urgent', 'done');
+    [...modesEl.children].forEach(b=>{
+      b.classList.toggle('on', b.dataset.mode === m);
+    });
+    resetBtn.textContent = m === 'up' ? '结束' : '重置';
+    startBtn.textContent = '开始';
+    startBtn.classList.remove('paused');
+    document.title = '嘀嗒计时器';
+    if(m === 'up'){
+      setState('准备计时');
+      renderUp(0);
+    }else{
+      remainMs = totalMs;
+      setState('准备开始');
+      render();
+    }
+  }
+
+  function applyDuration(ms, keepRunning){
+    totalMs = Math.max(0, ms);
+    if(!keepRunning){
+      remainMs = totalMs;
+      if(running) { running = false; clearInterval(timerId); timerId = null; }
+      card.classList.remove('urgent', 'done');
+      startBtn.textContent = '开始';
+      startBtn.classList.remove('paused');
+      setState('准备开始');
+      render();
+    }
+  }
+
+  function customDuration(){
+    const m = Math.min(180, Math.max(0, parseInt(inMin.value, 10) || 0));
+    const s = Math.min(59, Math.max(0, parseInt(inSec.value, 10) || 0));
+    return (m * 60 + s) * 1000;
+  }
+
+  function syncPresetHighlight(){
+    const ms = customDuration();
+    [...presetsEl.children].forEach(b=>{
+      b.classList.toggle('on', Number(b.dataset.min) * 60000 === ms);
+    });
+  }
+
+  /* ---------- 事件 ---------- */
+  startBtn.addEventListener('click', ()=>{
+    if(running) pause(); else start();
+  });
+
+  resetBtn.addEventListener('click', reset);
+
+  modesEl.addEventListener('click', e=>{
+    const btn = e.target.closest('button');
+    if(!btn || btn.dataset.mode === mode) return;
+    switchMode(btn.dataset.mode);
+  });
+
+  presetsEl.addEventListener('click', e=>{
+    const btn = e.target.closest('button');
+    if(!btn) return;
+    inMin.value = btn.dataset.min;
+    inSec.value = 0;
+    applyDuration(customDuration());
+    syncPresetHighlight();
+  });
+
+  [inMin, inSec].forEach(input=>{
+    input.addEventListener('input', ()=>{
+      applyDuration(customDuration());
+      syncPresetHighlight();
+    });
+    input.addEventListener('blur', ()=>{
+      inMin.value = Math.min(180, Math.max(0, parseInt(inMin.value, 10) || 0));
+      inSec.value = Math.min(59, Math.max(0, parseInt(inSec.value, 10) || 0));
+    });
+  });
+
+  volumeEl.addEventListener('input', ()=>{
+    if(master) master.gain.value = volumeEl.value / 100;
+    soundOn.checked = volumeEl.value > 0;
+  });
+
+  soundOn.addEventListener('change', ()=>{
+    ensureAudio();
+    if(master) master.gain.value = soundOn.checked ? volumeEl.value / 100 : 0;
+  });
+
+  soundPick.addEventListener('click', e=>{
+    const btn = e.target.closest('button');
+    if(!btn) return;
+    style = btn.dataset.style;
+    [...soundPick.children].forEach(el=>{
+      if(el.tagName === 'BUTTON') el.classList.toggle('on', el === btn);
+    });
+    // 点击即试听“嘀—嗒”
+    ensureAudio();
+    if(!soundOn.checked){
+      soundOn.checked = true;
+      if(master) master.gain.value = volumeEl.value / 100;
+    }
+    playTick(false, false);
+    // “嘀嗒”类音色再补一声“嗒”做试听；秒针本身就是连击，放一轮即可
+    if(style !== 'rapid'){
+      setTimeout(()=>playTick(true, false), 200);
+    }
+  });
+
+  document.addEventListener('keydown', e=>{
+    // 弹层打开时只响应 Esc
+    if(!resultModal.hidden || !historyModal.hidden){
+      if(e.code === 'Escape' && !historyModal.hidden) historyModal.hidden = true;
+      return;
+    }
+    const tag = e.target.tagName;
+    if(tag === 'INPUT') return;
+    // 焦点在按钮上时，空格由按钮自身处理，避免重复触发
+    if(e.code === 'Space' && tag === 'BUTTON') return;
+    if(e.code === 'Space'){ e.preventDefault(); startBtn.click(); }
+    if(e.code === 'KeyR'){ reset(); }
+  });
+
+  /* ---------- 计时记录交互 ---------- */
+  function recordResult(ok){
+    records.push({ t: Date.now(), d: pendingSeconds, ok: ok });
+    saveRecords();
+    resultModal.hidden = true;
+    setState(ok ? '已登记 · 有效' : '已登记 · 无效');
+    updateBadge();
+  }
+
+  markValid.addEventListener('click', ()=>recordResult(true));
+  markInvalid.addEventListener('click', ()=>recordResult(false));
+
+  historyBtn.addEventListener('click', ()=>{
+    renderHistory();
+    historyModal.hidden = false;
+  });
+
+  closeHistory.addEventListener('click', ()=>{ historyModal.hidden = true; });
+  historyModal.addEventListener('click', e=>{
+    if(e.target === historyModal) historyModal.hidden = true;
+  });
+
+  updateBadge();
+
+  switchMode('down');
+})();
+</script>
+</body>
+</html>
