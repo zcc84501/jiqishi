@@ -342,6 +342,18 @@
   .hb-title{font-weight:600;letter-spacing:.04em;}
   .hb-badge{font-size:12px;color:var(--muted);}
 
+  /* 访问量 */
+  .visit{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    margin-top:12px;
+    font-size:12px;
+    color:var(--muted);
+  }
+  .visit img{height:18px;display:block;opacity:.9;border-radius:3px;}
+
   /* 弹层 */
   .modal{
     position:fixed;
@@ -545,6 +557,13 @@
     <span class="hb-title">查看历史打卡</span>
     <span class="hb-badge" id="historyBadge">今日有效 0 次</span>
   </button>
+
+  <div class="visit" id="visitLine">
+    <span>访问量</span>
+    <img src="https://visitor-badge.laobi.icu/badge?page_id=zcc84501.jiqishi&amp;left_text=%20&amp;left_color=%23555&amp;right_color=%234caf50"
+         alt="访问量" referrerpolicy="no-referrer"
+         onerror="document.getElementById('visitLine').style.display='none'">
+  </div>
 </div>
 
 <div class="modal" id="resultModal" hidden>
